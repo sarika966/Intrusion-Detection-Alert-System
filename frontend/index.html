@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>IDS Dashboard</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; background: #e9ecef; display: flex; justify-content: center; }
+        .card { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); width: 100%; max-width: 450px; }
+        h2 { color: #333; text-align: center; margin-bottom: 25px; }
+        label { font-size: 0.9rem; color: #666; font-weight: bold; }
+        input { display: block; width: 100%; margin: 8px 0 15px 0; padding: 10px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        button { background: #28a745; color: white; border: none; padding: 12px; width: 100%; cursor: pointer; font-size: 1rem; border-radius: 5px; transition: 0.3s; }
+        button:hover { background: #218838; }
+        #result { margin-top: 25px; padding: 15px; border-radius: 8px; background: #f8f9fa; border: 1px solid #eee; line-height: 1.6; }
+        .intrusion { color: #dc3545; font-weight: bold; }
+        .normal { color: #28a745; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Network Intrusion Check</h2>
+        
+        <label>Duration</label>
+        <input type="number" id="duration" value="0" placeholder="e.g. 1">
+        
+        <label>Protocol (1 for TCP, 2 for UDP)</label>
+        <input type="number" id="protocol" value="1" placeholder="e.g. 1">
+        
+        <label>Source Bytes</label>
+        <input type="number" id="src_bytes" value="500" placeholder="e.g. 491">
+        
+        <label>Destination Bytes</label>
+        <input type="number" id="dst_bytes" value="500" placeholder="e.g. 0">
+        
+        <button onclick="checkIntrusion()">Analyze Traffic</button>
+        
+        <div id="result">Results will appear here...</div>
+    </div>
+
+    <script>
+        async function checkIntrusion() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = "Analyzing...";
+
+            const data = {
+                Duration: document.getElementById('duration').value,
+                Protocol: document.getElementById('protocol').value,
+                Src_Bytes: document.getElementById('src_bytes').value,
+                Dst_Bytes: document.getElementById('dst_bytes').value
+            };
+
+            try {
+                const response = await fetch('http://127.0.0.1:5000/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+
+                if (result.status === "success") {
+                    // Helper to color the text
+                    const rfClass = result.rf_result === "INTRUSION" ? "intrusion" : "normal";
+                    const cnnClass = result.cnn_result === "INTRUSION" ? "intrusion" : "normal";
+
+                    resultDiv.innerHTML = `
+                        <div>RF Model: <span class="${rfClass}">${result.rf_result}</span></div>
+                        <div>CNN Model: <span class="${cnnClass}">${result.cnn_result}</span></div>
+                        <div>Threat Probability: <strong>${result.threat_probability}</strong></div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<span class="intrusion">Error: ${result.message}</span>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="intrusion">Error: Could not connect to Backend. Is app.py running?</span>`;
+            }
+        }
+    </script>
+</body>
+</html>
